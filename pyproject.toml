@@ -1,0 +1,17 @@
+[project]
+name = "sluicegate"
+version = "0.0.1"
+description = "SIEM pipeline + AI-assisted triage (v0: batch sshd auth.log -> ECS -> SQLite)"
+requires-python = ">=3.13"
+dependencies = [
+    "pydantic>=2",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"

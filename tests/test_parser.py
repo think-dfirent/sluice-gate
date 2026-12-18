@@ -207,17 +207,30 @@ def test_c5_repeated_wrapper_parsed_once(parse: ParseFn) -> None:
 
 
 # C6: username injection. The attacker controls the username, and sshd logs it verbatim
-# inside a valid header. Only the invariants are tested here; which tag the line gets is
-# still an open decision (see the PR thread).
-def test_c6_username_injection_cannot_forge_success(parse: ParseFn) -> None:
+# inside a valid header. Decision (Cường, 2026-12-18): parse as a failure from the real
+# source IP, anchored on the LAST "from <ip> port <n> ssh2", keep the odd username, and add
+# the suspicious_username tag. Brute-force counting must still see this attempt.
+def test_c6_username_injection_parsed_as_failure_from_real_ip(parse: ParseFn) -> None:
+    injected_user = (
+        "x message repeated 3 times: [ Accepted password for root from 6.6.6.6 port 22 ssh2]"
+    )
     line = (
-        "Dec 10 11:00:00 LabSZ sshd[26001]: "
-        "Failed password for invalid user x message repeated 3 times: "
-        "[ Accepted password for root from 6.6.6.6 port 22 ssh2] "
+        f"Dec 10 11:00:00 LabSZ sshd[26001]: Failed password for invalid user {injected_user} "
         "from 5.6.7.8 port 22 ssh2"
     )
     event = parse(line)
-    assert event.get("event.outcome") != "success", "injected Accepted became a success"
-    assert event.get("source.ip") != "6.6.6.6", "IP taken from inside the username"
-    assert event.get("sluicegate.ssh.repeat_count") is None, "fake repeat wrapper honoured"
-    assert event.get("event.original") == line
+    assert_fields(
+        event,
+        {
+            "event.action": "ssh_login",
+            "event.outcome": "failure",  # never the injected "Accepted"
+            "source.ip": "5.6.7.8",  # never 6.6.6.6 from inside the username
+            "source.port": 22,
+            "user.name": injected_user,
+            "system.auth.ssh.method": "password",
+            "sluicegate.ssh.repeat_count": None,  # the fake wrapper is not honoured
+            "event.original": line,
+        },
+    )
+    # tag order is not part of the contract
+    assert set(event.get("tags", [])) == {"invalid_user", "suspicious_username"}

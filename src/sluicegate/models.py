@@ -32,7 +32,7 @@ class SshEvent(BaseModel):
     repeat_count: int | None = Field(default=None, alias="sluicegate.ssh.repeat_count", ge=1)
     tags: list[str] = Field(default_factory=list, alias="tags")
     event_original: str = Field(alias="event.original")
-    log_file_path: str = Field(alias="log.file.path", ge=1)
+    log_file_path: str = Field(alias="log.file.path")
     log_line_number: int = Field(alias="sluicegate.log.line_number", ge=1)
 
     @field_validator ("timestamp", "event_created")

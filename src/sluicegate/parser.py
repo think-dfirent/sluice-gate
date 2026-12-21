@@ -58,13 +58,7 @@ def parse_message(message: str) -> tuple[dict[str, Any], int | None] | None:
         return None
     return match.groupdict(), repeat_count
 
-# def format_syslog_ts(month_day_time: str, year: int, tz: str = "UTC") -> str | None:
-#     cleaned = month_day_time.strip()
-#     naive = datetime.strptime(f"{year} {cleaned}", "%Y %b %d %H:%M:%S")
-#     aware_utc = naive.replace(tzinfo=ZoneInfo(tz)).astimezone(timezone.utc)
-#     return aware_utc.strftime("%Y-%m-%dT%H:%M:%SZ")
-
-def compute_event_id(log_file_path: str, line_number: int, event_original: str):
+def compute_event_id(log_file_path: str, line_number: int, event_original: str) -> str:
     payload = json.dumps([log_file_path, line_number, event_original])
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 def parse_line(line: str, line_number: int, file_path: str, created:str, resolver: YearResolver) -> SshEvent:

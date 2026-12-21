@@ -10,12 +10,14 @@ Two adapter fixtures are the only places that know your real signatures:
 Why adapters: the parser, the Pydantic model and where the rollover state lives are
 yours to design (zone 1). When a signature changes, you edit one fixture, not 30 tests.
 """
+
 from collections.abc import Callable
 from typing import Any, NamedTuple
 
 import pytest
 from sluicegate.parser import parse_line
 from sluicegate.timestamps import YearResolver
+
 # Defaults that match the case list: --year 2026, --tz UTC.
 YEAR = 2026
 TZ = "UTC"
@@ -39,7 +41,12 @@ ResolveFn = Callable[[list[str], int], Resolved]
 
 @pytest.fixture
 def parse() -> ParseFn:
-    def _parse(line: str, line_number: int=1, file_path:str= FILE_PATH, created: str = CREATED) -> dict[str, Any]:
+    def _parse(
+        line: str,
+        line_number: int = 1,
+        file_path: str = FILE_PATH,
+        created: str = CREATED,
+    ) -> dict[str, Any]:
         event = parse_line(
             line=line,
             line_number=line_number,
@@ -48,7 +55,8 @@ def parse() -> ParseFn:
             year=YEAR,
             tz=TZ,
         )
-        return event.model_dump(by_alias = True)
+        return event.model_dump(by_alias=True)
+
     return _parse
 
 
@@ -57,8 +65,13 @@ def resolve() -> ResolveFn:
     """Run BSD syslog stamps through the year-rollover logic, in order."""
 
     def _resolve(stamps: str, year: int) -> Resolved:
-        r = YearResolver(year = year, tz=TZ)
+        r = YearResolver(year=year, tz=TZ)
         out = [r.resolve(s) for s in stamps]
-        return Resolved(out, r.active_year, r.high_water_ts.strftime("%Y-%m-%dT%H:%M:%SZ"), r.out_of_order_lines)
-    return _resolve
+        return Resolved(
+            out,
+            r.active_year,
+            r.high_water_ts.strftime("%Y-%m-%dT%H:%M:%SZ"),
+            r.out_of_order_lines,
+        )
 
+    return _resolve

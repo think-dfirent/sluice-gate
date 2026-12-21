@@ -15,7 +15,9 @@ PARSED = (
     "Dec 10 06:55:48 LabSZ sshd[24200]: Failed password for invalid user "
     "webmaster from 173.234.31.186 port 38926 ssh2"
 )
-UNPARSED = "Dec 10 06:55:48 LabSZ sshd[24200]: Connection closed by 173.234.31.186 [preauth]"
+UNPARSED = (
+    "Dec 10 06:55:48 LabSZ sshd[24200]: Connection closed by 173.234.31.186 [preauth]"
+)
 PARSE_FAILURE = "Dec 10 06:55:48 LabSZ sshd[242]...."
 
 HEX64 = re.compile(r"^[0-9a-f]{64}$")
@@ -30,7 +32,9 @@ def test_same_input_gives_same_id(parse: ParseFn) -> None:
 def test_id_matches_documented_formula(parse: ParseFn) -> None:
     # Pins the exact formula, so a later refactor (e.g. different json.dumps separators)
     # can't silently change every id and break INSERT OR IGNORE idempotency.
-    expected = hashlib.sha256(json.dumps([FILE_PATH, 6, PARSED]).encode("utf-8")).hexdigest()
+    expected = hashlib.sha256(
+        json.dumps([FILE_PATH, 6, PARSED]).encode("utf-8")
+    ).hexdigest()
     assert parse(PARSED, line_number=6)["event.id"] == expected
 
 

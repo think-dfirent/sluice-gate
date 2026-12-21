@@ -16,7 +16,7 @@ MESSAGE = re.compile(
     r"""
     ^(?P<event_outcome>Accepted|Failed)\s
     (?P<auth_method>\S+)\s
-    for\s(?P<invalid_user>invalid\suser\s)?(?P<user_name>.+)\s
+    for\s(?P<invalid_user>invalid\suser\s)?(?P<user_name>.*)\s
     from\s(?P<source_ip>\S+)\s
     port\s(?P<source_port>\d+)\s
     ssh2(?::\s.*)?$
@@ -59,10 +59,7 @@ def parse_message(message: str) -> tuple[dict[str, Any], int | None] | None:
 
 def format_syslog_ts(month_day_time: str, year: int, tz: str = "UTC") -> str | None:
     cleaned = month_day_time.strip()
-    try:
-        naive = datetime.strptime(f"{year} {cleaned}", "%Y %b %d %H:%M:%S")
-    except ValueError:
-        return None
+    naive = datetime.strptime(f"{year} {cleaned}", "%Y %b %d %H:%M:%S")
     aware_utc = naive.replace(tzinfo=ZoneInfo(tz)).astimezone(timezone.utc)
     return aware_utc.strftime("%Y-%m-%dT%H:%M:%SZ")
 
@@ -85,7 +82,11 @@ def parse_line(line: str, line_number: int, file_path: str, created:str, year: i
     event = parse_header(line)
     if not event:
         return SshEvent(**default_event, event_action= "unknown",event_outcome="unknown", tags = ["_parse_failure"])
-    timestamp = format_syslog_ts(event["timestamp"], year=year, tz=tz)
+    try:
+        timestamp = format_syslog_ts(event["timestamp"], year=year, tz=tz)
+    except ValueError:
+        return SshEvent(**default_event, event_action= "unknown",event_outcome="unknown", tags = ["_parse_failure"])
+
     if timestamp is None:
         return SshEvent(**default_event, event_action= "unknown",event_outcome="unknown", tags = ["_parse_failure"])
     parsed = parse_message(event["message"])

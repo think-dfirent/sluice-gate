@@ -1,4 +1,3 @@
-import ipaddress
 import hashlib
 import json
 import re
@@ -47,7 +46,7 @@ def parse_header(line: str )  -> dict[str, Any] | None:
         return None
     return match.groupdict()
 
-def parse_message(message: str) -> tuple[dict[str, Any], int] | None:
+def parse_message(message: str) -> tuple[dict[str, Any], int | None] | None:
     repeat_message = REPEAT_MESSAGE.search(message.strip())
     repeat_count = None
     if repeat_message:
@@ -58,20 +57,19 @@ def parse_message(message: str) -> tuple[dict[str, Any], int] | None:
         return None
     return match.groupdict(), repeat_count
 
-def format_syslog_ts(month_day_time: str, year: int, tz: str = "UTC") -> str:
+def format_syslog_ts(month_day_time: str, year: int, tz: str = "UTC") -> str | None:
     cleaned = month_day_time.strip()
     try:
         naive = datetime.strptime(f"{year} {cleaned}", "%Y %b %d %H:%M:%S")
-    except ValueError as exc:
-        raise ValueError(f"Invalid syslog timestamp: {year} {cleaned}") from exc
-
+    except ValueError:
+        return None
     aware_utc = naive.replace(tzinfo=ZoneInfo(tz)).astimezone(timezone.utc)
     return aware_utc.strftime("%Y-%m-%dT%H:%M:%SZ")
 
 def compute_event_id(log_file_path: str, line_number: int, event_original: str):
     payload = json.dumps([log_file_path, line_number, event_original])
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
-def parse_line(line: str, line_number: int, file_path: str, created:str, year: int, tz: str = "UTC") -> SshEvent  | None:
+def parse_line(line: str, line_number: int, file_path: str, created:str, year: int, tz: str = "UTC") -> SshEvent:
     event_id = compute_event_id(file_path, line_number, line.rstrip("\r\n"))
     default_event = {
         "event_id": event_id,
@@ -88,6 +86,8 @@ def parse_line(line: str, line_number: int, file_path: str, created:str, year: i
     if not event:
         return SshEvent(**default_event, event_action= "unknown",event_outcome="unknown", tags = ["_parse_failure"])
     timestamp = format_syslog_ts(event["timestamp"], year=year, tz=tz)
+    if timestamp is None:
+        return SshEvent(**default_event, event_action= "unknown",event_outcome="unknown", tags = ["_parse_failure"])
     parsed = parse_message(event["message"])
     if parsed is None:
         return SshEvent(**default_event, timestamp=timestamp,event_action = "unknown", event_outcome="unknown", host_name = event["host_name"],process_pid = event["process_pid"],tags = ["_unparsed"])

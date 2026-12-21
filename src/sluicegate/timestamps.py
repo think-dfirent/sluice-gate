@@ -39,11 +39,15 @@ class YearResolver:
                 #Backward rollover (Dec -> Jan)
                 self.active_year +=1
                 result =  self._build_utc(ts_text, self.active_year)
+                if result is None:
+                    raise ValueError(f"Invalid timestamp: {self.active_year} {ts_text!r}")
                 self.high_water_ts = result
             elif delta >= _ROLLOVER_THRESHOLD:
                 #Forward wrapperound (Dec after Jan)
                 self.out_of_order_lines +=1
                 result = self._build_utc(ts_text, self.active_year-1)
+                if result is None:
+                    raise ValueError(f"Invalid timestamp: {self.active_year -1} {ts_text!r}")
             elif -_ROLLOVER_THRESHOLD < delta < timedelta(0):
                 #Same-year backward
                 self.out_of_order_lines +=1

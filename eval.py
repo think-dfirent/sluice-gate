@@ -2,7 +2,7 @@ import re
 import sys
 from collections import Counter, defaultdict, deque
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 HEADER_RE = re.compile(
@@ -42,7 +42,7 @@ class Episode:
 
 
 def fmt_utc(ts: int) -> str:
-    return datetime.fromtimestamp(ts, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return datetime.fromtimestamp(ts, UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def parse_failures(path: Path, year: int = 2026) -> list[Event]:
@@ -64,7 +64,7 @@ def parse_failures(path: Path, year: int = 2026) -> list[Event]:
             continue
         dt = datetime.strptime(
             f"{year} {hm['mon']} {hm['day']} {hm['time']}", "%Y %b %d %H:%M:%S"
-        ).replace(tzinfo=timezone.utc)
+        ).replace(tzinfo=UTC)
         user = fm["user"].strip() or "<empty>"
         events.append(Event(int(dt.timestamp()), hm["host"], fm["ip"], user, repeated))
     events.sort(key=lambda e: e.ts)

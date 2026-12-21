@@ -1,9 +1,9 @@
 import ipaddress
 import re
 from datetime import datetime
-from pydantic import BaseModel, ConfigDict, Field, field_validator
 from typing import Literal
 
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 _UTC_ISO_RE = re.compile(r"^\d{4}\-\d{2}\-\d{2}T\d{2}\:\d{2}\:\d{2}Z$")
 
@@ -53,6 +53,7 @@ class SshEvent(BaseModel):
             raise ValueError(f"Expected %Y-%m-%dT%H:%M:%SZ, got {v!r}")
         datetime.strptime(v, "%Y-%m-%dT%H:%M:%SZ")
         return v
+
     @field_validator("source_ip")
     @classmethod
     def check_ip_address(cls, ip: str | None) -> str | None:

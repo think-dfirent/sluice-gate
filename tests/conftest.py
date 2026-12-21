@@ -15,6 +15,7 @@ from collections.abc import Callable
 from typing import Any, NamedTuple
 
 import pytest
+
 from sluicegate.parser import parse_line
 from sluicegate.timestamps import YearResolver
 
@@ -58,6 +59,7 @@ def parse() -> ParseFn:
         return event.model_dump(by_alias=True)
 
     return _parse
+
 
 ResolveFn = Callable[..., Resolved]
 

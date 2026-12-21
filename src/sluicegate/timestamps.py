@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 _ROLLOVER_THRESHOLD = timedelta(days=183)
@@ -20,7 +20,7 @@ class YearResolver:
             naive = datetime.strptime(f"{year} {cleaned}", "%Y %b %d %H:%M:%S")
         except ValueError:
             return None
-        utc_time = naive.replace(tzinfo=self.tz).astimezone(timezone.utc)
+        utc_time = naive.replace(tzinfo=self.tz).astimezone(UTC)
         return utc_time
 
     def resolve(self, ts_text: str) -> str:

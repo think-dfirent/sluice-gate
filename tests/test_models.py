@@ -222,6 +222,7 @@ def test_invalid_at_timestamp_raises(bad_ts: str) -> None:
     with pytest.raises(ValidationError):
         SshEvent(**{**BASE_REQUIRED, "timestamp": bad_ts})
 
+
 @pytest.mark.parametrize(
     "valid_ip",
     [

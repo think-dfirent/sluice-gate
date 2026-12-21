@@ -15,11 +15,11 @@ from collections.abc import Callable
 from typing import Any, NamedTuple
 
 import pytest
-
+from sluicegate.parser import parse_line
 # Defaults that match the case list: --year 2026, --tz UTC.
 YEAR = 2026
 TZ = "UTC"
-FILE_PATH = "/data/OpenSSH_2k.log"
+FILE_PATH = "/sample/OpenSSH_2k.log"
 CREATED = "2026-12-18T00:00:00Z"  # event.created: one pipeline clock value per run
 
 ParseFn = Callable[..., dict[str, Any]]
@@ -39,26 +39,17 @@ ResolveFn = Callable[[list[str], int], Resolved]
 
 @pytest.fixture
 def parse() -> ParseFn:
-    """Parse one raw line into a flat ECS dict.
-
-    TODO(Cường): wire this to your parser once it exists, for example:
-
-        from sluicegate.parser import parse_line
-        def _parse(line, line_number=1, file_path=FILE_PATH, created=CREATED):
-            event = parse_line(line, line_number=line_number, file_path=file_path,
-                               created=created, year=YEAR, tz=TZ)
-            return event.model_dump(by_alias=True)   # keys like "source.ip"
-        return _parse
-
-    Until then every parser test fails red on purpose (TDD).
-    """
-
-    def _not_wired(
-        line: str, line_number: int = 1, file_path: str = FILE_PATH, created: str = CREATED
-    ) -> dict[str, Any]:
-        pytest.fail("parse fixture is not wired to the parser yet (tests/conftest.py)")
-
-    return _not_wired
+    def _parse(line: str, line_number: int=1, file_path:str= FILE_PATH, created: str = CREATED) -> dict[str, Any]:
+        event = parse_line(
+            line=line,
+            line_number=line_number,
+            file_path=file_path,
+            created=created,
+            year=YEAR,
+            tz=TZ,
+        )
+        return event.model_dump(by_alias = True)
+    return _parse
 
 
 @pytest.fixture

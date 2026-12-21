@@ -10,12 +10,13 @@ Two adapter fixtures are the only places that know your real signatures:
 Why adapters: the parser, the Pydantic model and where the rollover state lives are
 yours to design (zone 1). When a signature changes, you edit one fixture, not 30 tests.
 """
-
+from datetime import datetime
 from collections.abc import Callable
 from typing import Any, NamedTuple
 
 import pytest
 from sluicegate.parser import parse_line
+from sluicegate.timestamps import YearResolver
 # Defaults that match the case list: --year 2026, --tz UTC.
 YEAR = 2026
 TZ = "UTC"
@@ -54,19 +55,11 @@ def parse() -> ParseFn:
 
 @pytest.fixture
 def resolve() -> ResolveFn:
-    """Run BSD syslog stamps through the year-rollover logic, in order.
+    """Run BSD syslog stamps through the year-rollover logic, in order."""
 
-    TODO(Cường): wire this to your rollover code, for example:
+    def _resolve(stamps: str, year: int) -> datetime:
+        r = YearResolver(year = year, tz=TZ)
+        out = [r.resolve(s) for s in stamps]
+        return Resolved(out, r.active_year, r.high_water_ts.strftime("%Y-%m-%dT%H:%M:%SZ"), r.out_of_order_lines)
+    return _resolve
 
-        from sluicegate.timestamps import YearResolver
-        def _resolve(stamps, year):
-            r = YearResolver(year=year, tz=TZ)
-            out = [r.resolve(s) for s in stamps]
-            return Resolved(out, r.active_year, r.high_water_ts, r.out_of_order_lines)
-        return _resolve
-    """
-
-    def _not_wired(stamps: list[str], year: int) -> Resolved:
-        pytest.fail("resolve fixture is not wired to the rollover logic yet (tests/conftest.py)")
-
-    return _not_wired

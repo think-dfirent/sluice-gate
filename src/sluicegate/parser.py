@@ -3,7 +3,6 @@ import hashlib
 import json
 import re
 from datetime import datetime, timezone
-from pathlib import Path
 from typing import Any, Literal
 from zoneinfo import ZoneInfo
 from sluicegate.models import SshEvent

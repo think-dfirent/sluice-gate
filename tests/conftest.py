@@ -23,7 +23,6 @@ YEAR = 2026
 TZ = "UTC"
 FILE_PATH = "/sample/OpenSSH_2k.log"
 CREATED = "2026-12-18T00:00:00Z"  # event.created: one pipeline clock value per run
-RESOLVER = YearResolver(year=2026, tz=TZ)
 ParseFn = Callable[..., dict[str, Any]]
 
 
@@ -52,7 +51,8 @@ def parse() -> ParseFn:
             line_number=line_number,
             file_path=file_path,
             created=created,
-            resolver= RESOLVER
+            # fresh resolver per call: single-line tests must not share year state
+            resolver=YearResolver(year=YEAR, tz=TZ),
         )
         return event.model_dump(by_alias=True)
 
@@ -85,22 +85,18 @@ def parse_lines() -> ParseLinesFn:
 
     This is what the ingest loop will do. Line numbers start at 1.
 
-    TODO(Cường): today each line is parsed on its own, so the year never rolls over.
-    Once parse_line can use your YearResolver, wire it here, for example:
-
-        r = YearResolver(year=year, tz=TZ)
-        return [parse_line(..., resolver=r).model_dump(by_alias=True) for ...]
+    One YearResolver is shared across the lines of ONE call, never across tests.
     """
 
     def _parse_lines(lines: list[str], year: int) -> list[dict[str, Any]]:
+        resolver = YearResolver(year=year, tz=TZ)
         return [
             parse_line(
                 line=line,
                 line_number=n,
                 file_path=FILE_PATH,
                 created=CREATED,
-                year=year,
-                tz=TZ,
+                resolver=resolver,
             ).model_dump(by_alias=True)
             for n, line in enumerate(lines, start=1)
         ]

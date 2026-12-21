@@ -283,3 +283,43 @@ def test_c6_username_injection_parsed_as_failure_from_real_ip(parse: ParseFn) ->
     )
     # tag order is not part of the contract
     assert set(event.get("tags", [])) == {"invalid_user", "suspicious_username"}
+
+
+# C7: empty username. Real sshd writes two spaces when the client sends an empty name.
+# Hand-written in the real OpenSSH format (not in the Loghub sample).
+def test_c7_empty_username_keeps_invalid_user_tag(parse: ParseFn) -> None:
+    line = (
+        "Dec 10 07:08:28 LabSZ sshd[24208]: Failed password for invalid user  "
+        "from 1.2.3.4 port 22 ssh2"
+    )
+    event = parse(line)
+    assert_fields(
+        event,
+        {
+            "event.outcome": "failure",
+            "user.name": "",  # empty string, not "invalid user "
+            "source.ip": "1.2.3.4",
+            "source.port": 22,
+            "tags": ["invalid_user"],  # no suspicious_username
+        },
+    )
+
+
+# C8: a line whose date can't exist in any nearby year must become a row, not a crash
+# (DESIGN.md: zero silent drops).
+def test_c8_impossible_date_is_parse_failure(parse: ParseFn) -> None:
+    line = (
+        "Feb 29 07:08:28 LabSZ sshd[24208]: Failed password for root "
+        "from 1.2.3.4 port 22 ssh2"
+    )
+    event = parse(line)  # --year 2026: 2025, 2026 and 2027 are all non-leap
+    assert_fields(
+        event,
+        {
+            "tags": ["_parse_failure"],
+            "@timestamp": None,
+            "event.action": "unknown",
+            "event.outcome": "unknown",
+            "event.original": line,
+        },
+    )

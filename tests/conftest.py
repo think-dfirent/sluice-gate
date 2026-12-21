@@ -23,7 +23,7 @@ YEAR = 2026
 TZ = "UTC"
 FILE_PATH = "/sample/OpenSSH_2k.log"
 CREATED = "2026-12-18T00:00:00Z"  # event.created: one pipeline clock value per run
-
+RESOLVER = YearResolver(year=2026, tz=TZ)
 ParseFn = Callable[..., dict[str, Any]]
 
 
@@ -52,8 +52,7 @@ def parse() -> ParseFn:
             line_number=line_number,
             file_path=file_path,
             created=created,
-            year=YEAR,
-            tz=TZ,
+            resolver= RESOLVER
         )
         return event.model_dump(by_alias=True)
 

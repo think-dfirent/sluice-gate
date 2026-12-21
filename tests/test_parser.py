@@ -55,57 +55,98 @@ VALID_AUTH_CASES = [
         # hand-written
         "Dec 10 06:55:48 LabSZ sshd[24200]: Failed password for root "
         "from 173.234.31.186 port 38926 ssh2",
-        {"event.outcome": "failure", "user.name": "root", "source.ip": "173.234.31.186",
-         "source.port": 38926, "system.auth.ssh.method": "password", "tags": []},
+        {
+            "event.outcome": "failure",
+            "user.name": "root",
+            "source.ip": "173.234.31.186",
+            "source.port": 38926,
+            "system.auth.ssh.method": "password",
+            "tags": [],
+        },
         id="failed_password_valid_user",
     ),
     pytest.param(
         # real: OpenSSH_2k.log:956 (the only Accepted line in the sample)
         "Dec 10 09:32:20 LabSZ sshd[24680]: Accepted password for fztu "
         "from 119.137.62.142 port 49116 ssh2",
-        {"event.outcome": "success", "user.name": "fztu", "source.ip": "119.137.62.142",
-         "source.port": 49116, "system.auth.ssh.method": "password", "tags": []},
+        {
+            "event.outcome": "success",
+            "user.name": "fztu",
+            "source.ip": "119.137.62.142",
+            "source.port": 49116,
+            "system.auth.ssh.method": "password",
+            "tags": [],
+        },
         id="accepted_password",
     ),
     pytest.param(
         "Dec 10 10:01:02 LabSZ sshd[25001]: Failed keyboard-interactive/pam for invalid user "
         "admin from 45.83.64.12 port 51122 ssh2",
-        {"event.outcome": "failure", "user.name": "admin", "source.ip": "45.83.64.12",
-         "source.port": 51122, "system.auth.ssh.method": "keyboard-interactive",
-         "tags": ["invalid_user"]},
+        {
+            "event.outcome": "failure",
+            "user.name": "admin",
+            "source.ip": "45.83.64.12",
+            "source.port": 51122,
+            "system.auth.ssh.method": "keyboard-interactive",
+            "tags": ["invalid_user"],
+        },
         id="failed_keyboard_interactive_pam_invalid_user",
     ),
     pytest.param(
         "Dec 10 10:05:30 LabSZ sshd[25010]: Accepted keyboard-interactive/pam for alice "
         "from 10.0.0.5 port 50022 ssh2",
-        {"event.outcome": "success", "user.name": "alice", "source.ip": "10.0.0.5",
-         "source.port": 50022, "system.auth.ssh.method": "keyboard-interactive", "tags": []},
+        {
+            "event.outcome": "success",
+            "user.name": "alice",
+            "source.ip": "10.0.0.5",
+            "source.port": 50022,
+            "system.auth.ssh.method": "keyboard-interactive",
+            "tags": [],
+        },
         id="accepted_keyboard_interactive_pam",
     ),
     pytest.param(
         f"Dec 10 10:07:11 LabSZ sshd[25020]: Failed publickey for root "
         f"from 45.83.64.12 port 40404 ssh2: RSA {FP}",
-        {"event.outcome": "failure", "user.name": "root", "source.ip": "45.83.64.12",
-         "source.port": 40404, "system.auth.ssh.method": "publickey", "tags": []},
+        {
+            "event.outcome": "failure",
+            "user.name": "root",
+            "source.ip": "45.83.64.12",
+            "source.port": 40404,
+            "system.auth.ssh.method": "publickey",
+            "tags": [],
+        },
         id="failed_publickey_with_key_suffix",
     ),
     pytest.param(
         f"Dec 10 10:08:45 LabSZ sshd[25030]: Accepted publickey for alice "
         f"from 10.0.0.5 port 50100 ssh2: ED25519 {FP}",
-        {"event.outcome": "success", "user.name": "alice", "source.ip": "10.0.0.5",
-         "source.port": 50100, "system.auth.ssh.method": "publickey", "tags": []},
+        {
+            "event.outcome": "success",
+            "user.name": "alice",
+            "source.ip": "10.0.0.5",
+            "source.port": 50100,
+            "system.auth.ssh.method": "publickey",
+            "tags": [],
+        },
         id="accepted_publickey_with_key_suffix",
     ),
 ]
 
 
 @pytest.mark.parametrize(("line", "expected"), VALID_AUTH_CASES)
-def test_c2_valid_auth_events(parse: ParseFn, line: str, expected: dict[str, Any]) -> None:
+def test_c2_valid_auth_events(
+    parse: ParseFn, line: str, expected: dict[str, Any]
+) -> None:
     event = parse(line)
     assert_fields(
         event,
-        {"event.action": "ssh_login", "network.protocol": "ssh", "event.original": line,
-         **expected},
+        {
+            "event.action": "ssh_login",
+            "network.protocol": "ssh",
+            "event.original": line,
+            **expected,
+        },
     )
 
 
@@ -146,25 +187,35 @@ def test_c3_malformed_header_is_parse_failure(parse: ParseFn, line: str) -> None
         pytest.param(  # real: OpenSSH_2k.log:31
             "Dec 10 07:13:56 LabSZ sshd[24227]: Disconnecting: Too many "
             "authentication failures for root [preauth]",
-            24227, "2026-12-10T07:13:56Z", id="disconnecting_too_many",
+            24227,
+            "2026-12-10T07:13:56Z",
+            id="disconnecting_too_many",
         ),
         pytest.param(  # real: OpenSSH_2k.log:193
             "Dec 10 08:24:40 LabSZ sshd[24363]: Failed none for invalid user 0 "
             "from 5.188.10.180 port 49811 ssh2",
-            24363, "2026-12-10T08:24:40Z", id="failed_none",
+            24363,
+            "2026-12-10T08:24:40Z",
+            id="failed_none",
         ),
         pytest.param(  # real: OpenSSH_2k.log:2
             "Dec 10 06:55:46 LabSZ sshd[24200]: Invalid user webmaster from 173.234.31.186",
-            24200, "2026-12-10T06:55:46Z", id="standalone_invalid_user",
+            24200,
+            "2026-12-10T06:55:46Z",
+            id="standalone_invalid_user",
         ),
         pytest.param(  # real: OpenSSH_2k.log:7
             "Dec 10 06:55:48 LabSZ sshd[24200]: Connection closed by 173.234.31.186 [preauth]",
-            24200, "2026-12-10T06:55:48Z", id="connection_closed",
+            24200,
+            "2026-12-10T06:55:48Z",
+            id="connection_closed",
         ),
         pytest.param(  # real: OpenSSH_2k.log:1
             "Dec 10 06:55:46 LabSZ sshd[24200]: reverse mapping checking getaddrinfo for "
             "ns.marryaldkfaczcz.com [173.234.31.186] failed - POSSIBLE BREAK-IN ATTEMPT!",
-            24200, "2026-12-10T06:55:46Z", id="reverse_mapping_check",
+            24200,
+            "2026-12-10T06:55:46Z",
+            id="reverse_mapping_check",
         ),
     ],
 )
@@ -211,9 +262,7 @@ def test_c5_repeated_wrapper_parsed_once(parse: ParseFn) -> None:
 # source IP, anchored on the LAST "from <ip> port <n> ssh2", keep the odd username, and add
 # the suspicious_username tag. Brute-force counting must still see this attempt.
 def test_c6_username_injection_parsed_as_failure_from_real_ip(parse: ParseFn) -> None:
-    injected_user = (
-        "x message repeated 3 times: [ Accepted password for root from 6.6.6.6 port 22 ssh2]"
-    )
+    injected_user = "x message repeated 3 times: [ Accepted password for root from 6.6.6.6 port 22 ssh2]"
     line = (
         f"Dec 10 11:00:00 LabSZ sshd[26001]: Failed password for invalid user {injected_user} "
         "from 5.6.7.8 port 22 ssh2"

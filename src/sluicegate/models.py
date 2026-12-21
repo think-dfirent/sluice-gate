@@ -5,6 +5,8 @@ from typing import Literal
 
 
 _UTC_ISO_RE = re.compile(r"^\d{4}\-\d{2}\-\d{2}T\d{2}\:\d{2}\:\d{2}Z$")
+
+
 class SshEvent(BaseModel):
     model_config = ConfigDict(
         validate_by_name=True, validate_by_alias=True, frozen=True
@@ -27,15 +29,21 @@ class SshEvent(BaseModel):
     user_name: str | None = Field(default=None, alias="user.name")
     source_ip: str | None = Field(default=None, alias="source.ip")
     source_port: int | None = Field(default=None, alias="source.port", ge=1, le=65535)
-    network_protocol: Literal["ssh"] | None = Field(default=None, alias="network.protocol")
-    auth_method: Literal["password", "publickey", "keyboard-interactive"]| None = Field(default=None, alias="system.auth.ssh.method")
-    repeat_count: int | None = Field(default=None, alias="sluicegate.ssh.repeat_count", ge=1)
+    network_protocol: Literal["ssh"] | None = Field(
+        default=None, alias="network.protocol"
+    )
+    auth_method: Literal["password", "publickey", "keyboard-interactive"] | None = (
+        Field(default=None, alias="system.auth.ssh.method")
+    )
+    repeat_count: int | None = Field(
+        default=None, alias="sluicegate.ssh.repeat_count", ge=1
+    )
     tags: list[str] = Field(default_factory=list, alias="tags")
     event_original: str = Field(alias="event.original")
     log_file_path: str = Field(alias="log.file.path")
     log_line_number: int = Field(alias="sluicegate.log.line_number", ge=1)
 
-    @field_validator ("timestamp", "event_created")
+    @field_validator("timestamp", "event_created")
     @classmethod
     def check_utc_iso(cls, v: str | None) -> str | None:
         if v is None:

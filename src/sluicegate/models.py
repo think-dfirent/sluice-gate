@@ -1,3 +1,4 @@
+import ipaddress
 import re
 from datetime import datetime
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -52,3 +53,13 @@ class SshEvent(BaseModel):
             raise ValueError(f"Expected %Y-%m-%dT%H:%M:%SZ, got {v!r}")
         datetime.strptime(v, "%Y-%m-%dT%H:%M:%SZ")
         return v
+    @field_validator("source_ip")
+    @classmethod
+    def check_ip_address(cls, ip: str | None) -> str | None:
+        if ip is None:
+            return None
+        try:
+            ipaddress.ip_address(ip)
+        except ValueError:
+            raise ValueError(f"{ip} is not a valid ip")
+        return ip

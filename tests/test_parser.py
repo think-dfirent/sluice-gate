@@ -150,7 +150,7 @@ def test_c2_valid_auth_events(
     )
 
 
-# C3: broken or non-BSD syslog header -> _parse_failure, nothing parsed, original kept
+# C3: broken or non-BSD, non-sshd syslog header -> _parse_failure, nothing parsed, original kept
 @pytest.mark.parametrize(
     "line",
     [
@@ -162,6 +162,10 @@ def test_c2_valid_auth_events(
             "[ Accepted password for root from 6.6.6.6 port 22 ssh2] "
             "from 5.6.7.8 port 22 ssh2",
             id="rfc3339_header",
+        ),
+        pytest.param(
+            "Dec 10 06:55:48 LabSZ CRON[123]: (root) CMD (/usr/local/bin/backup.sh)",
+            id="non_sshd_process_cron",
         ),
     ],
 )
@@ -323,3 +327,40 @@ def test_c8_impossible_date_is_parse_failure(parse: ParseFn) -> None:
             "event.original": line,
         },
     )
+
+# C9: invalid source.ip must not land in SQLite or reach TI enrichment -> _unparsed
+@pytest.mark.parametrize(
+    "bad_ip",
+    [
+        pytest.param("999.999.999.999", id="out_of_range_ipv4"),
+        pytest.param("evil.example.com", id="hostname_not_ip"),
+        pytest.param("1.2.3.4/24", id="cidr_not_ip"),
+    ],
+)
+def test_c9_invalid_source_ip_is_unparsed(parse: ParseFn, bad_ip: str) -> None:
+    line = (
+        f"Dec 10 06:55:48 LabSZ sshd[24200]: Failed password for root "
+        f"from {bad_ip} port 38926 ssh2"
+    )
+    event = parse(line)
+    assert_fields(
+        event,
+        {
+            "tags": ["_unparsed"],
+            "event.action": "unknown",
+            "event.outcome": "unknown",
+            "source.ip": None,
+            "host.name": "LabSZ",
+            "process.pid": 24200,
+            "@timestamp": "2026-12-10T06:55:48Z",
+            "event.original": line,
+        },
+    )
+
+def test_non_utc_timezone_converts_to_utc(parse: ParseFn) -> None:
+    line = (
+        "Dec 10 06:55:46 LabSZ sshd[24200]: Failed password for root "
+        "from 173.234.31.186 port 38926 ssh2"
+    )
+    event = parse(line, tz="Asia/Ho_Chi_Minh")
+    assert event["@timestamp"] == "2026-12-09T23:55:46Z"

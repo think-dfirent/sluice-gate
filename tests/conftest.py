@@ -45,6 +45,7 @@ def parse() -> ParseFn:
         line_number: int = 1,
         file_path: str = FILE_PATH,
         created: str = CREATED,
+        tz: str = TZ,
     ) -> dict[str, Any]:
         event = parse_line(
             line=line,
@@ -52,19 +53,21 @@ def parse() -> ParseFn:
             file_path=file_path,
             created=created,
             # fresh resolver per call: single-line tests must not share year state
-            resolver=YearResolver(year=YEAR, tz=TZ),
+            resolver=YearResolver(year=YEAR, tz=tz),
         )
         return event.model_dump(by_alias=True)
 
     return _parse
+
+ResolveFn = Callable[..., Resolved]
 
 
 @pytest.fixture
 def resolve() -> ResolveFn:
     """Run BSD syslog stamps through the year-rollover logic, in order."""
 
-    def _resolve(stamps: list[str], year: int) -> Resolved:
-        r = YearResolver(year=year, tz=TZ)
+    def _resolve(stamps: list[str], year: int, tz: str = TZ) -> Resolved:
+        r = YearResolver(year=year, tz=tz)
         out = [r.resolve(s) for s in stamps]
         return Resolved(
             out,

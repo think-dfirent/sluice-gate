@@ -180,3 +180,13 @@ def test_leap_day_with_no_leap_neighbour_raises(resolve: ResolveFn) -> None:
     # _parse_failure row (see test_c8 in test_parser.py).
     with pytest.raises(ValueError):
         resolve(["Jan  1 00:00:00", "Feb 29 00:00:00"], 2026)
+
+def test_non_utc_timezone_shifts_to_utc(resolve: ResolveFn) -> None:
+    # Asia/Ho_Chi_Minh is UTC+7: 06:55:46 local on Dec 10 is 23:55:46 UTC on Dec 9.
+    result = resolve(["Dec 10 06:55:46"], 2026, tz="Asia/Ho_Chi_Minh")
+    assert result == Resolved(
+        ["2026-12-09T23:55:46Z"],
+        2026,
+        "2026-12-09T23:55:46Z",
+        0,
+    )

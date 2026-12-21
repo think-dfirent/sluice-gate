@@ -1,3 +1,4 @@
+import ipaddress
 import hashlib
 import json
 import re
@@ -82,8 +83,6 @@ def parse_line(line: str, line_number: int, file_path: str, created:str, resolve
     except ValueError:
         return SshEvent(**default_event, event_action= "unknown",event_outcome="unknown", tags = ["_parse_failure"])
 
-    if timestamp is None:
-        return SshEvent(**default_event, event_action= "unknown",event_outcome="unknown", tags = ["_parse_failure"])
     parsed = parse_message(event["message"])
     if parsed is None:
         return SshEvent(**default_event, timestamp=timestamp,event_action = "unknown", event_outcome="unknown", host_name = event["host_name"],process_pid = event["process_pid"],tags = ["_unparsed"])
@@ -98,7 +97,10 @@ def parse_line(line: str, line_number: int, file_path: str, created:str, resolve
     auth_method = METHOD_MAP.get(message["auth_method"], None)
     if event_outcome == 'unknown' or auth_method is None:
         return SshEvent(**default_event, timestamp=timestamp,event_action = "unknown", event_outcome="unknown", host_name = event["host_name"],process_pid = event["process_pid"],tags = ["_unparsed"])
-
+    try:
+        ipaddress.ip_address(message["source_ip"])
+    except ValueError:
+        return SshEvent(**default_event, timestamp=timestamp,event_action = "unknown", event_outcome="unknown", host_name = event["host_name"],process_pid = event["process_pid"],tags = ["_unparsed"])
     return SshEvent(**default_event,
         timestamp = timestamp,
         event_category = ["authentication"],

@@ -221,3 +221,27 @@ def test_invalid_event_created_timestamp_raises(bad_ts: str) -> None:
 def test_invalid_at_timestamp_raises(bad_ts: str) -> None:
     with pytest.raises(ValidationError):
         SshEvent(**{**BASE_REQUIRED, "timestamp": bad_ts})
+
+@pytest.mark.parametrize(
+    "valid_ip",
+    [
+        pytest.param("173.234.31.186", id="ipv4"),
+        pytest.param("2001:db8::1", id="ipv6"),
+    ],
+)
+def test_valid_source_ip_accepted(valid_ip: str) -> None:
+    event = SshEvent(**{**BASE_REQUIRED, "source_ip": valid_ip})
+    assert event.source_ip == valid_ip
+
+
+@pytest.mark.parametrize(
+    "bad_ip",
+    [
+        pytest.param("999.999.999.999", id="out_of_range_ipv4"),
+        pytest.param("not-an-ip", id="arbitrary_string"),
+        pytest.param("1.2.3.4/24", id="cidr_notation"),
+    ],
+)
+def test_invalid_source_ip_raises(bad_ip: str) -> None:
+    with pytest.raises(ValidationError):
+        SshEvent(**{**BASE_REQUIRED, "source_ip": bad_ip})

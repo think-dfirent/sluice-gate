@@ -60,6 +60,8 @@ def parse_message(message: str) -> tuple[dict[str, Any], int | None] | None:
         repeat_count = _parse_int_in_range(
             repeat_message.group("repeat_count"), 1, INT64_MAX
         )
+        if repeat_count is None:
+            return None
     match = MESSAGE.search(message)
     if not match:
         return None
@@ -135,7 +137,6 @@ def parse_line(
     source_port = _parse_int_in_range(message["source_port"], 1, 65535)
     if (
         event_outcome == "unknown"
-        or repeat_count is None
         or auth_method is None
         or source_port is None
     ):

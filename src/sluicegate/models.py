@@ -5,7 +5,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-INT64_MAX = 2**63 -1
+INT64_MAX = 2**63 - 1
 _UTC_ISO_RE = re.compile(r"^\d{4}\-\d{2}\-\d{2}T\d{2}\:\d{2}\:\d{2}Z$")
 
 
@@ -27,7 +27,9 @@ class SshEvent(BaseModel):
         alias="event.outcome"
     )
     host_name: str | None = Field(default=None, alias="host.name")
-    process_pid: int | None = Field(default=None, alias="process.pid", ge=1, le= INT64_MAX)
+    process_pid: int | None = Field(
+        default=None, alias="process.pid", ge=1, le=INT64_MAX
+    )
     user_name: str | None = Field(default=None, alias="user.name")
     source_ip: str | None = Field(default=None, alias="source.ip")
     source_port: int | None = Field(default=None, alias="source.port", ge=1, le=65535)
@@ -38,7 +40,7 @@ class SshEvent(BaseModel):
         Field(default=None, alias="system.auth.ssh.method")
     )
     repeat_count: int | None = Field(
-        default=None, alias="sluicegate.ssh.repeat_count", ge=1, le= INT64_MAX
+        default=None, alias="sluicegate.ssh.repeat_count", ge=1, le=INT64_MAX
     )
     tags: list[str] = Field(default_factory=list, alias="tags")
     event_original: str = Field(alias="event.original")
@@ -65,6 +67,3 @@ class SshEvent(BaseModel):
         except ValueError:
             raise ValueError(f"{ip} is not a valid ip")
         return ip
-
-
-    

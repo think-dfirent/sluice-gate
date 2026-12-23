@@ -4,7 +4,7 @@ import json
 import re
 from typing import Any, Literal
 
-from sluicegate.models import SshEvent, INT64_MAX 
+from sluicegate.models import INT64_MAX, SshEvent
 from sluicegate.timestamps import YearResolver
 
 ENVELOPE = re.compile(
@@ -46,7 +46,7 @@ METHOD_MAP: dict[str, AUTH_METHOD] = {
 
 
 def parse_header(line: str) -> dict[str, Any] | None:
-    match = ENVELOPE.search(line.removesuffix("\n").removesuffix("\r"))
+    match = ENVELOPE.search(line)
     if not match:
         return None
     return match.groupdict()
@@ -57,7 +57,9 @@ def parse_message(message: str) -> tuple[dict[str, Any], int | None] | None:
     repeat_count = None
     if repeat_message:
         message = repeat_message.group("inner_msg")
-        repeat_count = int(repeat_message.group("repeat_count"))
+        repeat_count = _parse_int_in_range(
+            repeat_message.group("repeat_count"), 1, INT64_MAX
+        )
     match = MESSAGE.search(message)
     if not match:
         return None
@@ -68,12 +70,14 @@ def compute_event_id(log_file_path: str, line_number: int, event_original: str) 
     payload = json.dumps([log_file_path, line_number, event_original])
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
-def _parse_int_in_range(raw: str, low:int, high: int) -> int | None:
+
+def _parse_int_in_range(raw: str, low: int, high: int) -> int | None:
     try:
         value = int(raw)
     except ValueError:
         return None
-    return value if low <=value <=high else None
+    return value if low <= value <= high else None
+
 
 def parse_line(
     line: str, line_number: int, file_path: str, created: str, resolver: YearResolver
@@ -89,27 +93,28 @@ def parse_line(
         "log_file_path": file_path,
         "log_line_number": line_number,
     }
-    def fail():
+
+    def fail() -> SshEvent:
         return SshEvent(
             **default_event,
             event_action="unknown",
             event_outcome="unknown",
             tags=["_parse_failure"],
         )
-    
+
     event = parse_header(original)
     if not event:
         return fail()
     process_id = _parse_int_in_range(event["process_pid"], 1, INT64_MAX)
     if process_id is None:
         return fail()
-    
+
     try:
         timestamp = resolver.resolve(event["timestamp"])
     except ValueError:
         return fail()
-    
-    def unparsed():
+
+    def unparsed() -> SshEvent:
         return SshEvent(
             **default_event,
             timestamp=timestamp,
@@ -119,18 +124,23 @@ def parse_line(
             process_pid=event["process_pid"],
             tags=["_unparsed"],
         )
+
     parsed = parse_message(event["message"])
     if parsed is None:
         return unparsed()
 
-      
     message, repeat_count = parsed
     event_outcome = OUTCOME_MAP.get(message["event_outcome"], "unknown")
     auth_method = METHOD_MAP.get(message["auth_method"], None)
-    source_port = int(message['source_port'])
-    if event_outcome == "unknown" or auth_method is None or source_port <= 0 or source_port >= 65536: 
+    source_port = _parse_int_in_range(message["source_port"], 1, 65535)
+    if (
+        event_outcome == "unknown"
+        or repeat_count is None
+        or auth_method is None
+        or source_port is None
+    ):
         return unparsed()
-    
+
     tags: list[str] = []
     if message["invalid_user"]:
         tags.append("invalid_user")
@@ -143,7 +153,7 @@ def parse_line(
         ipaddress.ip_address(message["source_ip"])
     except ValueError:
         return unparsed()
-    
+
     return SshEvent(
         **default_event,
         timestamp=timestamp,
@@ -151,10 +161,10 @@ def parse_line(
         event_action="ssh_login",
         event_outcome=event_outcome,
         host_name=event["host_name"],
-        process_pid=event["process_pid"],
+        process_pid=process_id,
         user_name=message["user_name"],
         source_ip=message["source_ip"],
-        source_port=message["source_port"],
+        source_port=source_port,
         network_protocol="ssh",
         auth_method=auth_method,
         repeat_count=repeat_count,

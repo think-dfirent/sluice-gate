@@ -32,3 +32,12 @@ def test_out_of_order_line_keeps_its_own_year(parse_lines: ParseLinesFn) -> None
         "2027-01-01T00:00:00Z",
         "2026-12-31T23:59:58Z",
     ]
+
+
+def test_bad_pid_line_does_not_move_the_year(parse_lines: ParseLinesFn) -> None:
+    # If the broken Jan 1 line set the year state, Dec 31 would resolve to 2025.
+    events = parse_lines(
+        [f"Jan  1 00:00:00 {HOST.replace('24200', '0')}", f"Dec 31 23:59:59 {HOST}"],
+        2026,
+    )
+    assert [e["@timestamp"] for e in events] == [None, "2026-12-31T23:59:59Z"]

@@ -358,6 +358,102 @@ def test_c9_invalid_source_ip_is_unparsed(parse: ParseFn, bad_ip: str) -> None:
     )
 
 
+# C10: a PID outside 1..2**63-1 is a broken header -> _parse_failure, line still kept.
+# int() refuses strings over 4300 digits, so "5000 digits" is a separate failure path.
+@pytest.mark.parametrize(
+    "message",
+    [
+        pytest.param(
+            "Failed password for root from 1.2.3.4 port 22 ssh2", id="auth_line"
+        ),
+        pytest.param("Connection closed by 1.2.3.4 [preauth]", id="unparsed_line"),
+    ],
+)
+@pytest.mark.parametrize(
+    "bad_pid",
+    [
+        pytest.param("0", id="zero"),
+        pytest.param("9" * 20, id="over_int64"),
+        pytest.param("9" * 5000, id="5000_digits"),
+    ],
+)
+def test_c10_bad_pid_is_parse_failure(
+    parse: ParseFn, bad_pid: str, message: str
+) -> None:
+    line = f"Dec 10 06:55:48 LabSZ sshd[{bad_pid}]: {message}"
+    assert_fields(
+        parse(line),
+        {
+            "tags": ["_parse_failure"],
+            "event.action": "unknown",
+            "event.outcome": "unknown",
+            "@timestamp": None,
+            "process.pid": None,
+            "event.original": line,
+        },
+    )
+
+
+# C11: a bad port or repeat count has a good header -> _unparsed, header fields kept.
+@pytest.mark.parametrize(
+    "message",
+    [
+        pytest.param(
+            "Failed password for root from 1.2.3.4 port 0 ssh2", id="port_zero"
+        ),
+        pytest.param(
+            "Failed password for root from 1.2.3.4 port 65536 ssh2", id="port_65536"
+        ),
+        pytest.param(
+            f"Failed password for root from 1.2.3.4 port {'9' * 5000} ssh2",
+            id="port_5000_digits",
+        ),
+        pytest.param(
+            "message repeated 0 times: "
+            "[ Failed password for root from 1.2.3.4 port 22 ssh2]",
+            id="repeat_zero",
+        ),
+        pytest.param(
+            f"message repeated {'9' * 20} times: "
+            "[ Failed password for root from 1.2.3.4 port 22 ssh2]",
+            id="repeat_over_int64",
+        ),
+        pytest.param(
+            f"message repeated {'9' * 5000} times: "
+            "[ Failed password for root from 1.2.3.4 port 22 ssh2]",
+            id="repeat_5000_digits",
+        ),
+    ],
+)
+def test_c11_bad_port_or_repeat_count_is_unparsed(parse: ParseFn, message: str) -> None:
+    line = f"Dec 10 06:55:48 LabSZ sshd[24200]: {message}"
+    assert_fields(
+        parse(line),
+        {
+            "tags": ["_unparsed"],
+            "event.action": "unknown",
+            "event.outcome": "unknown",
+            "source.ip": None,
+            "source.port": None,
+            "sluicegate.ssh.repeat_count": None,
+            "host.name": "LabSZ",
+            "process.pid": 24200,
+            "@timestamp": "2026-12-10T06:55:48Z",
+            "event.original": line,
+        },
+    )
+
+
+# C11 boundary: the first and last legal ports still parse as real events.
+@pytest.mark.parametrize("port", [1, 65535])
+def test_c11_boundary_ports_still_parse(parse: ParseFn, port: int) -> None:
+    event = parse(
+        "Dec 10 06:55:48 LabSZ sshd[24200]: Failed password for root "
+        f"from 1.2.3.4 port {port} ssh2"
+    )
+    assert_fields(event, {"event.outcome": "failure", "source.port": port, "tags": []})
+
+
 def test_non_utc_timezone_converts_to_utc(parse: ParseFn) -> None:
     line = (
         "Dec 10 06:55:46 LabSZ sshd[24200]: Failed password for root "

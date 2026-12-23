@@ -9,7 +9,6 @@ in the real OpenSSH format (publickey lines end with ": <KEYTYPE> SHA256:<fp>").
 from typing import Any
 
 import pytest
-
 from conftest import ParseFn
 
 FP = "SHA256:Xk3pPq6cR2u0n7Wm9yZb1dTf4hJs8vLg5aEoKiUyN0c"  # fake but well-formed
@@ -328,6 +327,7 @@ def test_c8_impossible_date_is_parse_failure(parse: ParseFn) -> None:
         },
     )
 
+
 # C9: invalid source.ip must not land in SQLite or reach TI enrichment -> _unparsed
 @pytest.mark.parametrize(
     "bad_ip",
@@ -356,6 +356,7 @@ def test_c9_invalid_source_ip_is_unparsed(parse: ParseFn, bad_ip: str) -> None:
             "event.original": line,
         },
     )
+
 
 def test_non_utc_timezone_converts_to_utc(parse: ParseFn) -> None:
     line = (

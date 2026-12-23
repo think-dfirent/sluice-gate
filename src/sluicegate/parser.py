@@ -4,7 +4,7 @@ import json
 import re
 from typing import Any, Literal
 
-from sluicegate.models import SshEvent
+from sluicegate.models import SshEvent, INT64_MAX 
 from sluicegate.timestamps import YearResolver
 
 ENVELOPE = re.compile(
@@ -46,7 +46,7 @@ METHOD_MAP: dict[str, AUTH_METHOD] = {
 
 
 def parse_header(line: str) -> dict[str, Any] | None:
-    match = ENVELOPE.search(line.rstrip("\r\n"))
+    match = ENVELOPE.search(line.removesuffix("\n").removesuffix("\r"))
     if not match:
         return None
     return match.groupdict()
@@ -68,41 +68,48 @@ def compute_event_id(log_file_path: str, line_number: int, event_original: str) 
     payload = json.dumps([log_file_path, line_number, event_original])
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
+def _parse_int_in_range(raw: str, low:int, high: int) -> int | None:
+    try:
+        value = int(raw)
+    except ValueError:
+        return None
+    return value if low <=value <=high else None
 
 def parse_line(
     line: str, line_number: int, file_path: str, created: str, resolver: YearResolver
 ) -> SshEvent:
-    event_id = compute_event_id(file_path, line_number, line.rstrip("\r\n"))
+    original = line.removesuffix("\n").removesuffix("\r")
+    event_id = compute_event_id(file_path, line_number, original)
     default_event = {
         "event_id": event_id,
         "event_created": created,
         "event_kind": "event",
         "event_dataset": "system.auth",
-        "event_original": line.rstrip("\r\n"),
+        "event_original": original,
         "log_file_path": file_path,
         "log_line_number": line_number,
     }
-    tags: list[str] = []
-    event = parse_header(line)
-    if not event:
+    def fail():
         return SshEvent(
             **default_event,
             event_action="unknown",
             event_outcome="unknown",
             tags=["_parse_failure"],
         )
+    
+    event = parse_header(original)
+    if not event:
+        return fail()
+    process_id = _parse_int_in_range(event["process_pid"], 1, INT64_MAX)
+    if process_id is None:
+        return fail()
+    
     try:
         timestamp = resolver.resolve(event["timestamp"])
     except ValueError:
-        return SshEvent(
-            **default_event,
-            event_action="unknown",
-            event_outcome="unknown",
-            tags=["_parse_failure"],
-        )
-
-    parsed = parse_message(event["message"])
-    if parsed is None:
+        return fail()
+    
+    def unparsed():
         return SshEvent(
             **default_event,
             timestamp=timestamp,
@@ -112,37 +119,31 @@ def parse_line(
             process_pid=event["process_pid"],
             tags=["_unparsed"],
         )
-    message, repeat_count = parsed
+    parsed = parse_message(event["message"])
+    if parsed is None:
+        return unparsed()
 
+      
+    message, repeat_count = parsed
+    event_outcome = OUTCOME_MAP.get(message["event_outcome"], "unknown")
+    auth_method = METHOD_MAP.get(message["auth_method"], None)
+    source_port = int(message['source_port'])
+    if event_outcome == "unknown" or auth_method is None or source_port <= 0 or source_port >= 65536: 
+        return unparsed()
+    
+    tags: list[str] = []
     if message["invalid_user"]:
         tags.append("invalid_user")
+
     user_name = message["user_name"]
     if any(ch.isspace() for ch in user_name) or "[" in user_name:
         tags.append("suspicious_username")
-    event_outcome = OUTCOME_MAP.get(message["event_outcome"], "unknown")
-    auth_method = METHOD_MAP.get(message["auth_method"], None)
-    if event_outcome == "unknown" or auth_method is None:
-        return SshEvent(
-            **default_event,
-            timestamp=timestamp,
-            event_action="unknown",
-            event_outcome="unknown",
-            host_name=event["host_name"],
-            process_pid=event["process_pid"],
-            tags=["_unparsed"],
-        )
+
     try:
         ipaddress.ip_address(message["source_ip"])
     except ValueError:
-        return SshEvent(
-            **default_event,
-            timestamp=timestamp,
-            event_action="unknown",
-            event_outcome="unknown",
-            host_name=event["host_name"],
-            process_pid=event["process_pid"],
-            tags=["_unparsed"],
-        )
+        return unparsed()
+    
     return SshEvent(
         **default_event,
         timestamp=timestamp,

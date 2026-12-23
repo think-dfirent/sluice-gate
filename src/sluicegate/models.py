@@ -26,7 +26,7 @@ class SshEvent(BaseModel):
         alias="event.outcome"
     )
     host_name: str | None = Field(default=None, alias="host.name")
-    process_pid: int | None = Field(default=None, alias="process.pid")
+    process_pid: int | None = Field(default=None, alias="process.pid", ge=1, le= 2**63 -1)
     user_name: str | None = Field(default=None, alias="user.name")
     source_ip: str | None = Field(default=None, alias="source.ip")
     source_port: int | None = Field(default=None, alias="source.port", ge=1, le=65535)
@@ -37,7 +37,7 @@ class SshEvent(BaseModel):
         Field(default=None, alias="system.auth.ssh.method")
     )
     repeat_count: int | None = Field(
-        default=None, alias="sluicegate.ssh.repeat_count", ge=1
+        default=None, alias="sluicegate.ssh.repeat_count", ge=1, le= 2**63 -1
     )
     tags: list[str] = Field(default_factory=list, alias="tags")
     event_original: str = Field(alias="event.original")

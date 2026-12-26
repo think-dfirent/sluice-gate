@@ -28,8 +28,7 @@ CREATE TABLE IF NOT EXISTS events(
 CREATE_INGESTED_FILES_TABLE = """
 CREATE TABLE IF NOT EXISTS ingested_files(
     "first_line_hash" TEXT NOT NULL PRIMARY KEY,
-    "log.file.path"    TEXT   NOT NULL, 
-
+    "log.file.path"    TEXT   NOT NULL
 )  STRICT;
 """
 

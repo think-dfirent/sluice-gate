@@ -11,11 +11,14 @@ Why adapters: the parser, the Pydantic model and where the rollover state lives 
 yours to design (zone 1). When a signature changes, you edit one fixture, not 30 tests.
 """
 
-from collections.abc import Callable
+import sqlite3
+from collections.abc import Callable, Iterator
+from pathlib import Path
 from typing import Any, NamedTuple
 
 import pytest
 
+from sluicegate.db import connect_db, init_db
 from sluicegate.parser import parse_line
 from sluicegate.timestamps import YearResolver
 
@@ -107,3 +110,14 @@ def parse_lines() -> ParseLinesFn:
         ]
 
     return _parse_lines
+
+
+@pytest.fixture
+def db(tmp_path: Path) -> Iterator[sqlite3.Connection]:
+    """A fresh database with both tables, closed after the test."""
+    conn = connect_db(tmp_path / "sluicegate.db")
+    try:
+        init_db(conn)
+        yield conn
+    finally:
+        conn.close()

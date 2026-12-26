@@ -135,11 +135,7 @@ def parse_line(
     event_outcome = OUTCOME_MAP.get(message["event_outcome"], "unknown")
     auth_method = METHOD_MAP.get(message["auth_method"], None)
     source_port = _parse_int_in_range(message["source_port"], 1, 65535)
-    if (
-        event_outcome == "unknown"
-        or auth_method is None
-        or source_port is None
-    ):
+    if event_outcome == "unknown" or auth_method is None or source_port is None:
         return unparsed()
 
     tags: list[str] = []

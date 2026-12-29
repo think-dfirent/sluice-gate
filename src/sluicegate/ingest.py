@@ -43,6 +43,10 @@ class RotatedFileError(Exception):
     """Raised when first_line_hash already exists under a different path."""
 
 
+class InputFileError(Exception):
+    """Raised when the input log file cannot be opened or read."""
+
+
 @dataclass
 class IngestStats:
     lines_read: int = 0
@@ -55,12 +59,15 @@ class IngestStats:
 
 
 def iter_records(path: Path) -> Iterator[tuple[int, str]]:
-    with open(
-        path, "r", encoding="utf-8", errors="backslashreplace", newline="\n"
-    ) as file:
-        for line_number, raw_line in enumerate(file, start=1):
-            cleaned_line = raw_line.removesuffix("\n").removesuffix("\r")
-            yield line_number, cleaned_line
+    try:
+        with open(
+            path, "r", encoding="utf-8", errors="backslashreplace", newline="\n"
+        ) as file:
+            for line_number, raw_line in enumerate(file, start=1):
+                cleaned_line = raw_line.removesuffix("\n").removesuffix("\r")
+                yield line_number, cleaned_line
+    except OSError as exc:
+        raise InputFileError(f"cannot read the input file {path}: {exc}") from exc
 
 
 def hash_first_line(line: str) -> str:

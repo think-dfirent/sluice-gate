@@ -7,6 +7,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Literal
 
+from exceptions import BadInputError
+
 from sluicegate.models import SshEvent
 from sluicegate.parser import parse_line
 from sluicegate.timestamps import YearResolver
@@ -43,6 +45,11 @@ class RotatedFileError(Exception):
     """Raised when first_line_hash already exists under a different path."""
 
 
+class InputFileError(BadInputError):
+    """Raised when the input log file cannot be opened or read."""
+class InvalidTimezoneError(BadInputError):
+    """Raised when --tz is not a valid IANA timezone name."""
+
 @dataclass
 class IngestStats:
     lines_read: int = 0
@@ -55,12 +62,15 @@ class IngestStats:
 
 
 def iter_records(path: Path) -> Iterator[tuple[int, str]]:
-    with open(
-        path, "r", encoding="utf-8", errors="backslashreplace", newline="\n"
-    ) as file:
-        for line_number, raw_line in enumerate(file, start=1):
-            cleaned_line = raw_line.removesuffix("\n").removesuffix("\r")
-            yield line_number, cleaned_line
+    try:
+        with open(
+            path, "r", encoding="utf-8", errors="backslashreplace", newline="\n"
+        ) as file:
+            for line_number, raw_line in enumerate(file, start=1):
+                cleaned_line = raw_line.removesuffix("\n").removesuffix("\r")
+                yield line_number, cleaned_line
+    except OSError as exc:
+        raise InputFileError(f"cannot open the input file {path}: {exc}") from exc
 
 
 def hash_first_line(line: str) -> str:

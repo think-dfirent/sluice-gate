@@ -10,6 +10,9 @@ dependencies = [
     "pydantic>=2",
 ]
 
+[project.scripts]
+sluicegate = "sluicegate.cli:main"
+
 [dependency-groups]
 dev = [
     "pytest>=8",

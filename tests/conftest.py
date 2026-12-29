@@ -19,6 +19,7 @@ from typing import Any, NamedTuple
 import pytest
 
 from sluicegate.db import connect_db, init_db
+from sluicegate.ingest import IngestStats, ingest_file
 from sluicegate.parser import parse_line
 from sluicegate.timestamps import YearResolver
 
@@ -121,3 +122,24 @@ def db(tmp_path: Path) -> Iterator[sqlite3.Connection]:
         yield conn
     finally:
         conn.close()
+
+
+IngestFn = Callable[..., IngestStats]
+
+
+@pytest.fixture
+def ingest(db: sqlite3.Connection) -> IngestFn:
+    """Ingest a file into `db` as one run would: a fresh YearResolver per call."""
+
+    def _ingest(
+        path: Path, batch_size: int = 1000, created: str = CREATED
+    ) -> IngestStats:
+        return ingest_file(
+            path,
+            db,
+            YearResolver(year=YEAR, tz=TZ),
+            batch_size=batch_size,
+            event_created=created,
+        )
+
+    return _ingest

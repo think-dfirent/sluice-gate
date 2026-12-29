@@ -55,8 +55,8 @@ INSERT_EVENT_SQL = f"INSERT OR IGNORE INTO events ({_COLS_SQL}) VALUES ({_PLACEH
 
 INSERT_INGESTED_FILE_SQL = 'INSERT OR IGNORE INTO ingested_files ("first_line_hash", "log.file.path") VALUES (?, ?)'
 
-FILE_PATH_QUERY = 'SELECT "log.file.path" FROM ingested_files WHERE "first_line_hash" = ?'
-HASH_QUERY = 'SELECT 1 FROM ingested_files WHERE "log.file.path"= ? LIMIT 1'
+PATH_BY_HATH_QUERY = 'SELECT "log.file.path" FROM ingested_files WHERE "first_line_hash" = ?'
+PATH_EXISTS_QUERY = 'SELECT 1 FROM ingested_files WHERE "log.file.path"= ? LIMIT 1'
 
 def classify_file(path: str, existing_path_for_hash: str | None, path_seen_before: bool) -> RotationStatus:
     if path == existing_path_for_hash:
@@ -67,20 +67,20 @@ def classify_file(path: str, existing_path_for_hash: str | None, path_seen_befor
         return "new_after_rotation"
     return "new"
 
-def _check_file_status(conn: sqlite3.Connection, resolved_path: str, first_hash: str) -> RotationStatus:
+def _check_file_status(conn: sqlite3.Connection, resolved_path: str, first_hash: str) -> tuple[RotationStatus, str | None]:
 
-    row = conn.execute(FILE_PATH_QUERY, (first_hash,)).fetchone()
+    row = conn.execute(PATH_BY_HATH_QUERY, (first_hash,)).fetchone()
     existing_path = row[0] if row is not None else None
-    path_seen_before = conn.execute(HASH_QUERY, (resolved_path,)).fetchone() is not None
+    path_seen_before = conn.execute(PATH_EXISTS_QUERY, (resolved_path,)).fetchone() is not None
+    status = classify_file(path=resolved_path, existing_path_for_hash=existing_path, path_seen_before=path_seen_before)
+    return status, existing_path
 
-    return classify_file(path=resolved_path, existing_path_for_hash=existing_path, path_seen_before=path_seen_before)
-
-def _flush_batch(conn: sqlite3.Connection, batch: list[tuple], record_file: tuple[str, str], stats: IngestStats) -> None:
+def _flush_batch(conn: sqlite3.Connection, batch: list[tuple], record_file: tuple[str, str] | None, stats: IngestStats) -> None:
     with conn:
         if batch:
             cursor = conn.executemany(INSERT_EVENT_SQL, batch)
         if record_file is not None:
-            conn.executemany(INSERT_INGESTED_FILE_SQL, record_file)
+            conn.execute(INSERT_INGESTED_FILE_SQL, record_file)
     if batch:
         stats.inserted += cursor.rowcount
         stats.already_present += (len(batch) - cursor.rowcount)
@@ -89,8 +89,8 @@ def _flush_batch(conn: sqlite3.Connection, batch: list[tuple], record_file: tupl
 
 def ingest_file(path: Path, conn: sqlite3.Connection, resolver: YearResolver, *, batch_size: int = BATCH_SIZE, event_created: str | None = None) -> IngestStats:
     stats = IngestStats()
-    file_hash: str = None
-    record_file: tuple[str, str] = None
+    file_hash: str | None = None
+    record_file: tuple[str, str] | None = None
     batch: list[tuple] = []
     resolved_path =str(path.resolve())
     if event_created is None:
@@ -102,9 +102,13 @@ def ingest_file(path: Path, conn: sqlite3.Connection, resolver: YearResolver, *,
             continue
         if file_hash is None:
             file_hash = hash_first_line(line)
-            stats.rotation_status = _check_file_status(conn=conn, resolved_path=resolved_path, first_hash=file_hash)
+            status, existing_path = _check_file_status(conn=conn, resolved_path=resolved_path, first_hash=file_hash)
+            stats.rotation_status = status
             if stats.rotation_status == "rotated":
-                raise RotatedFileError
+                raise RotatedFileError(
+                    f"Refusing to ingest rotated file {resolved_path!r}: "
+                    f"first line matches already ingested {existing_path!r}"
+                )
             if stats.rotation_status in ("new", "new_after_rotation"):
                 record_file = file_hash, resolved_path
         event = parse_line(line =line, line_number= line_number, file_path=resolved_path, created=event_created, resolver=resolver)

@@ -85,7 +85,7 @@ INSERT_EVENT_SQL = (
 
 INSERT_INGESTED_FILE_SQL = 'INSERT OR IGNORE INTO ingested_files ("first_line_hash", "log.file.path") VALUES (?, ?)'
 
-PATH_BY_HATH_QUERY = (
+PATH_BY_HASH_QUERY = (
     'SELECT "log.file.path" FROM ingested_files WHERE "first_line_hash" = ?'
 )
 PATH_EXISTS_QUERY = 'SELECT 1 FROM ingested_files WHERE "log.file.path"= ? LIMIT 1'
@@ -107,7 +107,7 @@ def _check_file_status(
     conn: sqlite3.Connection, resolved_path: str, first_hash: str
 ) -> tuple[RotationStatus, str | None]:
 
-    row = conn.execute(PATH_BY_HATH_QUERY, (first_hash,)).fetchone()
+    row = conn.execute(PATH_BY_HASH_QUERY, (first_hash,)).fetchone()
     existing_path = row[0] if row is not None else None
     path_seen_before = (
         conn.execute(PATH_EXISTS_QUERY, (resolved_path,)).fetchone() is not None

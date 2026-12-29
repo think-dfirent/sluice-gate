@@ -7,8 +7,6 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Literal
 
-from exceptions import BadInputError
-
 from sluicegate.models import SshEvent
 from sluicegate.parser import parse_line
 from sluicegate.timestamps import YearResolver
@@ -45,7 +43,7 @@ class RotatedFileError(Exception):
     """Raised when first_line_hash already exists under a different path."""
 
 
-class InputFileError(BadInputError):
+class InputFileError(Exception):
     """Raised when the input log file cannot be opened or read."""
 
 

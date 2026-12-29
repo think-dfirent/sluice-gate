@@ -47,8 +47,7 @@ class RotatedFileError(Exception):
 
 class InputFileError(BadInputError):
     """Raised when the input log file cannot be opened or read."""
-class InvalidTimezoneError(BadInputError):
-    """Raised when --tz is not a valid IANA timezone name."""
+
 
 @dataclass
 class IngestStats:
@@ -70,7 +69,7 @@ def iter_records(path: Path) -> Iterator[tuple[int, str]]:
                 cleaned_line = raw_line.removesuffix("\n").removesuffix("\r")
                 yield line_number, cleaned_line
     except OSError as exc:
-        raise InputFileError(f"cannot open the input file {path}: {exc}") from exc
+        raise InputFileError(f"cannot read the input file {path}: {exc}") from exc
 
 
 def hash_first_line(line: str) -> str:

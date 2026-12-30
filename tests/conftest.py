@@ -18,6 +18,7 @@ from typing import Any, NamedTuple
 
 import pytest
 
+import sluicegate
 from sluicegate.db import connect_db, init_db
 from sluicegate.ingest import IngestStats, ingest_file
 from sluicegate.parser import parse_line
@@ -143,3 +144,30 @@ def ingest(db: sqlite3.Connection) -> IngestFn:
         )
 
     return _ingest
+
+
+DETECTIONS_DIR = Path(sluicegate.__file__).parent / "detections"
+
+DetectFn = Callable[[str, list[str]], list[dict[str, Any]]]
+
+
+@pytest.fixture
+def detect(db: sqlite3.Connection, ingest: IngestFn, tmp_path: Path) -> DetectFn:
+    """Ingest log lines, run one rule's SQL and return its rows as dicts.
+
+    Goes through the real parser, so a test input is a log line, not a hand-made row.
+    Skips while the rule file does not exist, so main stays green until it is written.
+    """
+
+    def _detect(rule_id: str, lines: list[str]) -> list[dict[str, Any]]:
+        sql_path = DETECTIONS_DIR / f"{rule_id}.sql"
+        if not sql_path.exists():
+            pytest.skip(f"{sql_path.name} is not written yet")
+        log = tmp_path / "auth.log"
+        log.write_text("".join(f"{line}\n" for line in lines), encoding="utf-8")
+        ingest(log)
+        cursor = db.execute(sql_path.read_text(encoding="utf-8"))
+        names = [column[0] for column in cursor.description]
+        return [dict(zip(names, row, strict=True)) for row in cursor]
+
+    return _detect

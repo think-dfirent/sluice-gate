@@ -1,8 +1,9 @@
-"""Rule 2 (ssh_brute_force_attempt): cases D1-D5 and the sample count from A1.
+"""Rule 2 (ssh_brute_force_attempt): cases D1-D5, D15, D16 and the count from A1.
 
-DRAFT: written from the Week 3 prep page before Cường accepted the case list.
-They assume the recommended answers: an episode is every failure joined by gaps of
-300 s or less (question 1), and the threshold counts attempts, not rows (question 2).
+Cases are Cường's accepted list on the Week 3 prep page. An episode is every failure
+joined by gaps of 300 s or less, and the threshold counts attempts, not rows.
+
+ATT&CK technique and host.name are chosen by the alert builder, so they are tested there.
 
 The rule's SQL must return at least these columns, named as in the alert schema:
 source.ip, event.start, event.end, sluicegate.failure_count and
@@ -21,14 +22,17 @@ IP = "203.0.113.99"
 BASE = datetime(2026, 12, 10, 9, 0, 0)
 
 
-def line(offset: int, message: str) -> str:
+def line(offset: int, message: str, host: str = "LabSZ") -> str:
     """One sshd line, `offset` seconds after 09:00:00."""
     stamp = (BASE + timedelta(seconds=offset)).strftime("%b %d %H:%M:%S")
-    return f"{stamp} LabSZ sshd[2001]: {message}"
+    return f"{stamp} {host} sshd[2001]: {message}"
 
 
-def failed(offset: int, user: str = "root", method: str = "password") -> str:
-    return line(offset, f"Failed {method} for {user} from {IP} port 60101 ssh2")
+def failed(
+    offset: int, user: str = "root", method: str = "password", host: str = "LabSZ"
+) -> str:
+    message = f"Failed {method} for {user} from {IP} port 60101 ssh2"
+    return line(offset, message, host)
 
 
 def iso(offset: int) -> str:
@@ -103,6 +107,24 @@ def test_d5_episode_gap_boundary(
         )
         == expected
     )
+
+
+def test_d15_keyboard_interactive_failures_count(detect: DetectFn) -> None:
+    method = "keyboard-interactive/pam"
+    rows = detect(RULE, [failed(t, method=method) for t in (0, 11, 22, 34, 45)])
+
+    assert len(rows) == 1
+    assert rows[0]["sluicegate.failure_count"] == 5
+
+
+def test_d16_one_ip_across_two_hosts_is_one_alert(detect: DetectFn) -> None:
+    # 3 + 2 failures: neither host reaches 5 alone, so grouping by host stays silent.
+    hosts = ("web01", "db01", "web01", "db01", "web01")
+    rows = detect(RULE, [failed(t * 10, host=host) for t, host in enumerate(hosts)])
+
+    assert len(rows) == 1
+    assert rows[0]["source.ip"] == IP
+    assert rows[0]["sluicegate.failure_count"] == 5
 
 
 def test_a1_sample_gives_twelve_alerts(detect: DetectFn) -> None:

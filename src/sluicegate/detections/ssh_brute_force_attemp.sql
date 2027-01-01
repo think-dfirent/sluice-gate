@@ -9,6 +9,7 @@ with failed_attempts AS (
         "host.name",
         "user.name", 
         unixepoch("@timestamp") as t,
+        "@timestamp",
         COALESCE("sluicegate.ssh.repeat_count", 1) as attempts,
         "system.auth.ssh.method"
     FROM events
@@ -29,7 +30,7 @@ marked AS (
                 PARTITION BY "source.ip"
                 ORDER BY t, "log.file.path", "sluicegate.log.line_number"
                 ) <=300 THEN 0 ELSE 1
-        END AS starts_espisode
+        END AS starts_episode
     FROM failed_attempts
 ),
 numbered AS (
@@ -45,9 +46,9 @@ numbered AS (
 SELECT
     "source.ip",
     episode,
-    MIN(t) AS event_start,
-    MAX(t) AS event_end,
-    SUM(attempts) AS failure_count,
+    MIN(t) AS "event.start",
+    MAX(t) AS "event.end",
+    SUM(attempts) AS "sluicegate.failure_count",
     MAX(in_60s) AS peak_in_60s,
     COUNT(DISTINCT "user.name") AS distinct_users
 FROM numbered

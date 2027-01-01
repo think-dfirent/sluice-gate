@@ -1,0 +1,55 @@
+
+with failed_attempts AS (
+    SELECT 
+        "event.id",
+        "log.file.path",
+        "sluicegate.log.line_number",
+        "event.action",
+        "source.ip",
+        "host.name",
+        "user.name", 
+        unixepoch("@timestamp") as t,
+        COALESCE("sluicegate.ssh.repeat_count", 1) as attempts,
+        "system.auth.ssh.method"
+    FROM events
+	WHERE "event.outcome" = 'failure' 
+        AND "system.auth.ssh.method" IN ('password','keyboard-interactive')
+        AND "source.ip" IS NOT NULL
+),
+marked AS (
+    SELECT 
+        *, 
+        SUM(attempts) OVER (
+            PARTITION BY "source.ip"
+            ORDER BY t
+            RANGE BETWEEN 60 PRECEDING AND CURRENT ROW
+            ) AS in_60s,
+        CASE
+            WHEN t - LAG(t) OVER (
+                PARTITION BY "source.ip"
+                ORDER BY t, "log.file.path", "sluicegate.log.line_number"
+                ) <=300 THEN 0 ELSE 1
+        END AS starts_espisode
+    FROM failed_attempts
+),
+numbered AS (
+    SELECT 
+        *,
+        SUM(starts_espisode) OVER (
+            PARTITION BY "source.ip"
+            ORDER BY t, "log.file.path", "sluicegate.log.line_number"
+            ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
+    ) AS episode
+    FROM marked
+)
+SELECT
+    "source.ip",
+    episode,
+    MIN(t) AS event_start,
+    MAX(t) AS event_end,
+    SUM(attempts) AS failure_count,
+    MAX(in_60s) AS peak_in_60s,
+    COUNT(DISTINCT "user.name") AS distinct_users
+FROM numbered
+GROUP BY "source.ip", episode
+HAVING MAX(in_60s) >= 5;

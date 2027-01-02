@@ -27,7 +27,6 @@ def alerts(db: sqlite3.Connection, ingest: IngestFn, tmp_path: Path) -> AlertsFn
         id=RULE,
         name="SSH brute-force attempts",
         event_severity=40,
-        sluicegate_severity="medium",
         sql=(DETECTIONS_DIR / f"{RULE}.sql").read_text(encoding="utf-8"),
         tracking_key_col="source.ip",
     )
@@ -114,3 +113,24 @@ def test_evidence_stays_inside_its_own_episode(alerts: AlertsFn) -> None:
     assert first["event.id"] != second["event.id"]
     first_ids = set(first["sluicegate.evidence_event_ids"])
     assert first_ids.isdisjoint(second["sluicegate.evidence_event_ids"])
+
+
+@pytest.mark.parametrize(
+    ("score", "label"),
+    [
+        (0, "low"),
+        (24, "low"),
+        (25, "medium"),
+        (49, "medium"),
+        (50, "high"),
+        (74, "high"),
+        (75, "critical"),
+        (100, "critical"),
+    ],
+)
+def test_severity_label_follows_the_score(score: int, label: str) -> None:
+    rule = RuleMeta(
+        id="r", name="r", event_severity=score, sql="", tracking_key_col="source.ip"
+    )
+
+    assert rule.severity == label

@@ -4,16 +4,15 @@ WITH failed_attempts AS (
         "@timestamp",
         "log.file.path",
         "sluicegate.log.line_number",
-        "event.action",
         "source.ip",
         "host.name",
         "user.name",
         unixepoch("@timestamp") AS t,
-        COALESCE("sluicegate.ssh.repeat_count", 1) AS attempts,
-        "system.auth.ssh.method"
+        COALESCE("sluicegate.ssh.repeat_count", 1) AS attempts
     FROM events
     WHERE "event.outcome" = 'failure'
       AND "system.auth.ssh.method" IN ('password', 'keyboard-interactive')
+      AND "event.action" = 'ssh_login'
       AND "source.ip" IS NOT NULL
 ),
 marked AS (
@@ -51,7 +50,8 @@ SELECT
     SUM(attempts) AS "sluicegate.failure_count",
     COUNT(*) AS "sluicegate.evidence_event_count",
     MAX(in_60s) AS peak_in_60s,
-    COUNT(DISTINCT "user.name") AS distinct_users
+    COUNT(DISTINCT "user.name") AS "sluicegate.users_tried_count"
 FROM numbered
 GROUP BY "source.ip", episode
-HAVING MAX(in_60s) >= 5;
+HAVING MAX(in_60s) >= 5
+ORDER BY "event.start", "source.ip";

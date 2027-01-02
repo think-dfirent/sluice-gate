@@ -50,7 +50,11 @@ SELECT
     SUM(attempts) AS "sluicegate.failure_count",
     COUNT(*) AS "sluicegate.evidence_event_count",
     MAX(in_60s) AS peak_in_60s,
-    COUNT(DISTINCT "user.name") AS "sluicegate.users_tried_count"
+    COUNT(DISTINCT "user.name") AS "sluicegate.users_tried_count",
+    json_group_array("event.id" ORDER BY t, "log.file.path", "sluicegate.log.line_number") AS "sluicegate.evidence_event_ids",
+    json_group_array(DISTINCT "user.name") FILTER (WHERE "user.name" IS NOT NULL) AS "sluicegate.users_tried",
+    json_group_array(DISTINCT "host.name") FILTER (WHERE "host.name" IS NOT NULL) AS "related.hosts",
+    json_group_array(DISTINCT "source.ip") FILTER (WHERE "source.ip" IS NOT NULL) AS "related.ip"
 FROM numbered
 GROUP BY "source.ip", episode
 HAVING MAX(in_60s) >= 5

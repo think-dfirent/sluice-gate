@@ -10,19 +10,19 @@ false_positives:
   - Service account or cronjob using a stale password after credential rotation.
   - High-traffic jumphost/bastion or shared NAT gateway
 tuning:
-  - Adjust the 60-second threshold or 300-second episode gap up or down base on the environment's baseline
+  - Adjust the 60-second window or 300-second episode gap up or down base on the environment's baseline
   - Allowlist authorized scanners
 triage:
   - Check if there are any other login attempts from the source.ip to other hosts and are there any successful login yet.
   - Review the past 7 to 30 days for recurring attempts from the same source.ip or subnet.
   - Understand the source.ip behavior, is this ip allowed to connect to the host, who is responsible for these attempts?
-  - Escalate if activity is unathorized or if any login succeeded during or after the burst.
+  - Escalate if activity is unauthorized or if any login succeeded during or after the burst.
 tests:
   fires:
-    - D15: 5 password or keyboard-interactive failures from one IP within 45 seconds
-    - D2: 1 failure plus a "message repeated 5 times" line totaling 5 attempts within 60 seconds
-    - D16: One IP, 5 failures across two hosts
+    - "D15: 5 password or keyboard-interactive failures from one IP within 45 seconds"
+    - "D2: 1 failure plus a 'message repeated 5 times' line totaling 6 attempts within 60 seconds"
+    - "D16: One IP, 5 failures across two hosts"
   silent:
-    - D3: 5 failures spread so no 60-second window reaches 5 (e.g., 4 in 60s plus 1 at 65s)
-    - D4: 5 Failed publickey attempts from one IP within 60 seconds
-    - D11: 3 IPs, 10 failures in 40 s, each under 5
+    - "D3: 5 failures spread so no 60-second window reaches 5 (e.g., 4 in 60s plus 1 at 65s)"
+    - "D4: 5 Failed publickey attempts from one IP within 60 seconds"
+    - "D11: 3 IPs, 10 failures in 40 s, each under 5"

@@ -77,9 +77,11 @@ def hash_first_line(line: str) -> str:
 def event_to_row(event: SshEvent) -> tuple:
     data = event.model_dump(by_alias=True, mode="json")
     return tuple(
-        json.dumps(data[col])
-        if col in JSON_COLUMNS and data[col] is not None
-        else data[col]
+        (
+            json.dumps(data[col])
+            if col in JSON_COLUMNS and data[col] is not None
+            else data[col]
+        )
         for col in COLUMNS
     )
 

@@ -1,4 +1,4 @@
-"""Rule 2 (ssh_brute_force_attempt): cases D1-D5, D15, D16 and the count from A1.
+"""Rule 2 (ssh_brute_force_attempt): cases D1-D5, D15-D17 and the count from A1.
 
 Cases are Cường's accepted list on the Week 3 prep page. An episode is every failure
 joined by gaps of 300 s or less, and the threshold counts attempts, not rows.
@@ -29,9 +29,13 @@ def line(offset: int, message: str, host: str = "LabSZ") -> str:
 
 
 def failed(
-    offset: int, user: str = "root", method: str = "password", host: str = "LabSZ"
+    offset: int,
+    user: str = "root",
+    method: str = "password",
+    host: str = "LabSZ",
+    ip: str = IP,
 ) -> str:
-    message = f"Failed {method} for {user} from {IP} port 60101 ssh2"
+    message = f"Failed {method} for {user} from {ip} port 60101 ssh2"
     return line(offset, message, host)
 
 
@@ -125,6 +129,14 @@ def test_d16_one_ip_across_two_hosts_is_one_alert(detect: DetectFn) -> None:
     assert len(rows) == 1
     assert rows[0]["source.ip"] == IP
     assert rows[0]["sluicegate.failure_count"] == 5
+
+
+def test_d17_failures_split_across_two_ips_are_silent(detect: DetectFn) -> None:
+    # 3 + 2 failures: only a rule that forgets to group by source.ip reaches 5.
+    ips = ("203.0.113.10", "203.0.113.11") * 3
+    lines = [failed(t * 10, ip=ip) for t, ip in enumerate(ips[:5])]
+
+    assert detect(RULE, lines) == []
 
 
 def test_a1_sample_gives_twelve_alerts(detect: DetectFn) -> None:

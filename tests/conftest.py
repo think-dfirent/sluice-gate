@@ -156,13 +156,14 @@ def detect(db: sqlite3.Connection, ingest: IngestFn, tmp_path: Path) -> DetectFn
     """Ingest log lines, run one rule's SQL and return its rows as dicts.
 
     Goes through the real parser, so a test input is a log line, not a hand-made row.
-    Skips while the rule file does not exist, so main stays green until it is written.
+    A missing or misnamed rule file fails: a silent skip once hid a wrong file name.
     """
 
     def _detect(rule_id: str, lines: list[str]) -> list[dict[str, Any]]:
         sql_path = DETECTIONS_DIR / f"{rule_id}.sql"
         if not sql_path.exists():
-            pytest.skip(f"{sql_path.name} is not written yet")
+            found = sorted(p.name for p in DETECTIONS_DIR.glob("*.sql"))
+            pytest.fail(f"{sql_path.name} not found in detections/, which has {found}")
         log = tmp_path / "auth.log"
         log.write_text("".join(f"{line}\n" for line in lines), encoding="utf-8")
         ingest(log)

@@ -2,6 +2,7 @@ id: ssh_brute_force_attempt
 name: SSH brute-force attempts
 severity: 40
 data_source: sshd auth.log
+tracking_key: source.ip
 techniques:
   - T1110.001
   - T1110.003

@@ -20,8 +20,10 @@ import pytest
 
 import sluicegate
 from sluicegate.db import connect_db, init_db
+from sluicegate.detect import run_rule
 from sluicegate.ingest import IngestStats, ingest_file
 from sluicegate.parser import parse_line
+from sluicegate.rules import load_rules
 from sluicegate.timestamps import YearResolver
 
 # Defaults that match the case list: --year 2026, --tz UTC.
@@ -172,3 +174,20 @@ def detect(db: sqlite3.Connection, ingest: IngestFn, tmp_path: Path) -> DetectFn
         return [dict(zip(names, row, strict=True)) for row in cursor]
 
     return _detect
+
+
+AlertsFn = Callable[[str, list[str]], list[dict[str, Any]]]
+
+
+@pytest.fixture
+def alerts(db: sqlite3.Connection, ingest: IngestFn, tmp_path: Path) -> AlertsFn:
+    """Ingest log lines, run one packaged rule and return its alerts as plain dicts."""
+
+    def _alerts(rule_id: str, lines: list[str]) -> list[dict[str, Any]]:
+        [rule] = [r for r in load_rules() if r.id == rule_id]
+        log = tmp_path / "auth.log"
+        log.write_text("".join(f"{line}\n" for line in lines), encoding="utf-8")
+        ingest(log)
+        return [a.model_dump(by_alias=True) for a in run_rule(db, rule, CREATED)]
+
+    return _alerts

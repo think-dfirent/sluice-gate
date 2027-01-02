@@ -8,6 +8,7 @@ description = "SIEM pipeline + AI-assisted triage (v0: batch sshd auth.log -> EC
 requires-python = ">=3.13"
 dependencies = [
     "pydantic>=2",
+    "pyyaml>=6",
 ]
 
 [project.scripts]
